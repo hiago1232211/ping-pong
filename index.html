@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Ping Pong 2P com Som</title>
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: white;
+  text-align: center;
+}
+canvas {
+  display: block;
+  margin: auto;
+  background: #111;
+}
+</style>
+</head>
+<body>
+
+<h2>Ping Pong 2 Jogadores</h2>
+<p>P1: W/S | P2: ↑/↓ | Clique na tela para ativar o som</p>
+<canvas id="game" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let paddleHeight = 80;
+let paddleWidth = 10;
+
+let p1Y = canvas.height/2 - paddleHeight/2;
+let p2Y = canvas.height/2 - paddleHeight/2;
+
+let ballX = canvas.width/2;
+let ballY = canvas.height/2;
+let ballSize = 10;
+let ballSpeedX = 5;
+let ballSpeedY = 4;
+
+let score1 = 0;
+let score2 = 0;
+
+// ====== SOM COM WEB AUDIO ======
+let audioCtx;
+function playHitSound(){
+  if(!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = "square";
+  osc.frequency.value = 600;
+
+  gain.gain.value = 0.1;
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.05);
+}
+
+document.addEventListener("click", () => {
+  if(!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+});
+
+// ===== CONTROLES =====
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// ===== DESENHO =====
+function drawRect(x,y,w,h,color){
+  ctx.fillStyle = color;
+  ctx.fillRect(x,y,w,h);
+}
+function drawText(text,x,y){
+  ctx.fillStyle="white";
+  ctx.font="20px Arial";
+  ctx.fillText(text,x,y);
+}
+
+// ===== LÓGICA =====
+function update(){
+  if(keys["w"] && p1Y > 0) p1Y -= 6;
+  if(keys["s"] && p1Y < canvas.height - paddleHeight) p1Y += 6;
+
+  if(keys["ArrowUp"] && p2Y > 0) p2Y -= 6;
+  if(keys["ArrowDown"] && p2Y < canvas.height - paddleHeight) p2Y += 6;
+
+  ballX += ballSpeedX;
+  ballY += ballSpeedY;
+
+  // parede
+  if(ballY <= 0 || ballY + ballSize >= canvas.height){
+    ballSpeedY *= -1;
+    playHitSound();
+  }
+
+  // Player 1
+  if(ballX <= paddleWidth &&
+     ballY + ballSize > p1Y &&
+     ballY < p1Y + paddleHeight){
+    ballSpeedX *= -1;
+    playHitSound();
+  }
+
+  // Player 2
+  if(ballX + ballSize >= canvas.width - paddleWidth &&
+     ballY + ballSize > p2Y &&
+     ballY < p2Y + paddleHeight){
+    ballSpeedX *= -1;
+    playHitSound();
+  }
+
+  if(ballX < 0){
+    score2++;
+    resetBall();
+  }
+  if(ballX > canvas.width){
+    score1++;
+    resetBall();
+  }
+}
+
+function resetBall(){
+  ballX = canvas.width/2;
+  ballY = canvas.height/2;
+  ballSpeedX *= -1;
+}
+
+// ===== LOOP =====
+function gameLoop(){
+  update();
+
+  drawRect(0,0,canvas.width,canvas.height,"black");
+  drawRect(0,p1Y,paddleWidth,paddleHeight,"white");
+  drawRect(canvas.width-paddleWidth,p2Y,paddleWidth,paddleHeight,"white");
+  drawRect(ballX,ballY,ballSize,ballSize,"white");
+
+  drawText(score1,200,30);
+  drawText(score2,canvas.width-200,30);
+
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
+
+</body>
+</html>
